@@ -1,19 +1,23 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#101713">
   <meta name="description" content="Reading Room — your personal offline library">
   <title>Reading Room</title>
+
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="reading-room-icon.svg">
   <link rel="stylesheet" href="styles.css">
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
+
 <body>
   <div id="app">
+
+    <!-- LIBRARY -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-icon">✦</span>
@@ -49,20 +53,83 @@
 
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
 
+    <!-- PDF READER -->
     <section id="reader" class="reader hidden">
+
       <header class="reader-header">
-        <button id="backBtn" class="icon-btn">←</button>
+        <button id="backBtn" class="icon-btn" aria-label="Back to library">←</button>
         <div id="readerTitle">Reading</div>
-        <button id="bookmarkBtn" class="icon-btn">☆</button>
+        <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark page">☆</button>
       </header>
-      <div class="reader-controls">
-        <button id="prevPage">Previous</button>
-        <span id="pageInfo">Page 1</span>
-        <button id="nextPage">Next</button>
+
+      <!-- READING TOOLBAR -->
+      <nav class="reader-toolbar">
+        <div class="view-switch">
+          <button id="singleModeBtn" class="view-btn active">Single</button>
+          <button id="doubleModeBtn" class="view-btn">Double</button>
+        </div>
+
+        <button id="appearanceBtn" class="icon-btn" aria-label="Reading appearance">Aa</button>
+        <button id="fullscreenBtn" class="icon-btn" aria-label="Fullscreen">⛶</button>
+      </nav>
+
+      <!-- APPEARANCE SETTINGS -->
+      <section id="appearancePanel" class="appearance-panel hidden">
+        <h3>Reading appearance</h3>
+
+        <div class="appearance-group">
+          <label>Reader theme</label>
+          <div class="theme-options">
+            <button class="theme-option" data-theme="light">Light</button>
+            <button class="theme-option" data-theme="sepia">Sepia</button>
+            <button class="theme-option" data-theme="dark">Dark</button>
+            <button class="theme-option" data-theme="mint">Mint</button>
+          </div>
+        </div>
+
+        <div class="appearance-group">
+          <label>Custom background</label>
+          <input id="customColor" type="color" value="#f5f0e6">
+        </div>
+      </section>
+
+      <!-- PAGE AREA -->
+      <div id="pageStage" class="page-stage">
+
+        <div id="bookSpread" class="book-spread single-mode">
+
+          <div id="leftPage" class="page-slot hidden">
+            <canvas id="leftCanvas"></canvas>
+          </div>
+
+          <div id="rightPage" class="page-slot">
+            <canvas id="rightCanvas"></canvas>
+          </div>
+
+          <!-- Animation overlay -->
+          <div id="pageTurnLayer" class="page-turn-layer hidden">
+            <div class="page-turn-front">
+              <canvas id="turnFrontCanvas"></canvas>
+            </div>
+            <div class="page-turn-back">
+              <canvas id="turnBackCanvas"></canvas>
+            </div>
+          </div>
+
+        </div>
       </div>
-      <div id="pdfContainer">
-        <canvas id="pdfCanvas"></canvas>
-      </div>
+
+      <!-- PAGE NAVIGATION -->
+      <footer class="reader-footer">
+        <button id="prevPage" class="page-nav-btn" aria-label="Previous page">‹</button>
+
+        <div class="page-position">
+          <span id="pageInfo">Page 1</span>
+        </div>
+
+        <button id="nextPage" class="page-nav-btn" aria-label="Next page">›</button>
+      </footer>
+
     </section>
   </div>
 
