@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#172039"/>
+      <stop offset="1" stop-color="#090d1b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff0b5"/>
+      <stop offset="1" stop-color="#bd8b42"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <circle cx="256" cy="245" r="178" fill="none"
+    stroke="#bd9654" stroke-opacity=".25" stroke-width="2"/>
+
+  <path d="M256 180 C205 145 145 153 112 177
+    L112 337 C164 310 215 320 256 355
+    C297 320 348 310 400 337
+    L400 177 C367 153 307 145 256 180Z"
+    fill="#172b29" stroke="url(#gold)"
+    stroke-width="9" stroke-linejoin="round"/>
+
+  <path d="M256 180 V355
+    M132 202 C176 185 213 197 239 215
+    M380 202 C336 185 299 197 273 215"
+    fill="none" stroke="url(#gold)"
+    stroke-width="5" stroke-linecap="round"/>
+
+  <path d="M256 108 L267 137 L296 148
+    L267 159 L256 188 L245 159
+    L216 148 L245 137Z" fill="#f3d88e"/>
+
+  <path d="M340 105 L346 121 L362 127
+    L346 133 L340 149 L334 133
+    L318 127 L334 121Z" fill="#d9b76e"/>
+
+  <circle cx="165" cy="120" r="5" fill="#f3d88e"/>
+  <circle cx="374" cy="175" r="4" fill="#f3d88e"/>
+
+  <path d="M256 220 L244 252 L264 252
+    L251 286 L281 243 L261 243 L274 220Z"
+    fill="#e8c477"/>
+
+  <path d="M192 386 Q256 402 320 386"
+    fill="none" stroke="#bd9654"
+    stroke-width="5" stroke-linecap="round"/>
+</svg>
