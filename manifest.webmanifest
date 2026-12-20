@@ -11,7 +11,7 @@
   "theme_color": "#101713",
   "icons": [
     {
-      "src": "leaf-icon.svg",
+      "src": "reading-room-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
