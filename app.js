@@ -1,12 +1,12 @@
 /* =========================================
    READING ROOM
-   Reflow reader + Original PDF reader
+   Complete application
 ========================================= */
 
 const DB_NAME = "leaf-v2-library";
 const DB_VERSION = 1;
 
-let db;
+let db = null;
 let currentBook = null;
 let currentPdf = null;
 
@@ -14,7 +14,6 @@ let currentPage = 1;
 let totalPages = 0;
 
 let turning = false;
-let resizeTimer = null;
 let saveTimer = null;
 
 let readerMode = "reflow";
@@ -34,6 +33,16 @@ let appearance = {
 };
 
 const $ = id => document.getElementById(id);
+
+
+/* =========================================
+   SAFE EVENT LISTENERS
+========================================= */
+
+function listen(id, event, callback) {
+  const element = $(id);
+  if (element) element.addEventListener(event, callback);
+}
 
 
 /* =========================================
@@ -71,16 +80,12 @@ function openDatabase() {
       resolve(db);
     };
 
-    request.onerror = () => {
-      reject(request.error);
-    };
+    request.onerror = () => reject(request.error);
   });
 }
 
 function store(name, mode = "readonly") {
-  if (!db) {
-    throw new Error("Database is not ready.");
-  }
+  if (!db) throw new Error("Database is not ready.");
 
   return db.transaction(name, mode).objectStore(name);
 }
@@ -88,7 +93,6 @@ function store(name, mode = "readonly") {
 function getAllBooks() {
   return new Promise((resolve, reject) => {
     const request = store("books").getAll();
-
     request.onsuccess = () => resolve(request.result || []);
     request.onerror = () => reject(request.error);
   });
@@ -97,7 +101,6 @@ function getAllBooks() {
 function saveBook(book) {
   return new Promise((resolve, reject) => {
     const request = store("books", "readwrite").put(book);
-
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
@@ -106,7 +109,6 @@ function saveBook(book) {
 function getState(id) {
   return new Promise((resolve, reject) => {
     const request = store("readingState").get(id);
-
     request.onsuccess = () => resolve(request.result || {});
     request.onerror = () => reject(request.error);
   });
@@ -115,10 +117,34 @@ function getState(id) {
 function saveState(state) {
   return new Promise((resolve, reject) => {
     const request = store("readingState", "readwrite").put(state);
-
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
+}
+
+
+/* =========================================
+   SAVE READING PROGRESS
+========================================= */
+
+async function saveCurrentState() {
+  if (!currentBook || !db) return;
+
+  try {
+    const oldState = await getState(currentBook.id);
+
+    await saveState({
+      ...oldState,
+      bookId: currentBook.id,
+      page: currentPage,
+      appearance,
+      readerMode,
+      pdfViewMode,
+      bookmarks: oldState.bookmarks || []
+    });
+  } catch (error) {
+    console.error("Could not save reading progress:", error);
+  }
 }
 
 
@@ -184,9 +210,7 @@ async function renderLibrary() {
 }
 
 async function importFiles(files) {
-  if (!db) {
-    throw new Error("Database is not ready. Reload the app.");
-  }
+  if (!db) throw new Error("Database is not ready.");
 
   for (const file of files) {
     if (!file.name.toLowerCase().endsWith(".pdf")) continue;
@@ -220,6 +244,10 @@ async function openBook(id) {
     const book = books.find(item => item.id === id);
 
     if (!book) return;
+
+    if (!window.pdfjsLib) {
+      throw new Error("PDF reader library did not load. Check your internet connection and reload.");
+    }
 
     currentBook = book;
 
@@ -266,6 +294,21 @@ async function openBook(id) {
   }
 }
 
+async function closeBook() {
+  await saveCurrentState();
+
+  currentBook = null;
+  currentPdf = null;
+  reflowPages = [];
+  reflowBuilt = false;
+
+  $("reader").classList.add("hidden");
+  $("main").classList.remove("hidden");
+  $("addBookBtn").classList.remove("hidden");
+
+  await renderLibrary();
+}
+
 
 /* =========================================
    PDF TEXT EXTRACTION
@@ -299,7 +342,6 @@ function extractPageParagraphs(textContent) {
       if (currentLine.trim()) {
         lines.push(currentLine.trim());
       }
-
       currentLine = "";
     }
 
@@ -328,9 +370,7 @@ function extractPageParagraphs(textContent) {
     }
   }
 
-  if (paragraph.trim()) {
-    paragraphs.push(paragraph);
-  }
+  if (paragraph.trim()) paragraphs.push(paragraph);
 
   return paragraphs;
 }
@@ -411,7 +451,7 @@ async function buildReflowContent() {
 
 
 /* =========================================
-   READER MODE SWITCHING
+   READER MODE
 ========================================= */
 
 function updateModeButtons() {
@@ -476,7 +516,7 @@ function goToReflowPage(pageNumber) {
   if (!target) return;
 
   target.scrollIntoView({
-    behavior: "instant",
+    behavior: "auto",
     block: "start"
   });
 
@@ -488,7 +528,6 @@ function goToReflowPage(pageNumber) {
 
 function updateReflowPosition() {
   const content = $("reflowContent");
-
   const sections = content.querySelectorAll(".reflow-page");
 
   let selectedPage = currentPage;
@@ -542,10 +581,7 @@ async function renderPdfPage(pageNumber, canvas, slot) {
 
   const viewport = page.getViewport({ scale });
 
-  const ratio = Math.min(
-    window.devicePixelRatio || 1,
-    3
-  );
+  const ratio = Math.min(window.devicePixelRatio || 1, 3);
 
   canvas.width = Math.floor(viewport.width * ratio);
   canvas.height = Math.floor(viewport.height * ratio);
@@ -568,7 +604,6 @@ async function renderSpread() {
 
   const leftSlot = $("leftPage");
   const rightSlot = $("rightPage");
-
   const spread = $("bookSpread");
 
   spread.classList.toggle(
@@ -796,7 +831,6 @@ async function updateBookmarkButtonForCurrent() {
   if (!currentBook) return;
 
   const state = await getState(currentBook.id);
-
   updateBookmarkButton(state.bookmarks || []);
 }
 
@@ -860,47 +894,8 @@ function applyAppearance() {
 }
 
 function setupAppearance() {
-  $("appearanceBtn").addEventListener("click", () => {
+  listen("appearanceBtn", "click", () => {
     $("appearancePanel").classList.toggle("hidden");
   });
 
-  document.querySelectorAll("[data-theme]").forEach(button => {
-    button.addEventListener("click", async () => {
-      appearance.theme = button.dataset.theme;
-      applyAppearance();
-      await saveCurrentState();
-    });
-  });
-
-  $("fontFamily").addEventListener("change", async event => {
-    appearance.fontFamily = event.target.value;
-    applyAppearance();
-    await saveCurrentState();
-  });
-
-  $("fontSize").addEventListener("input", event => {
-    appearance.fontSize = Number(event.target.value);
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("lineSpacing").addEventListener("input", event => {
-    appearance.lineSpacing = Number(event.target.value);
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("readingWidth").addEventListener("input", event => {
-    appearance.readingWidth = Number(event.target.value);
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("customColor").addEventListener("input", async event => {
-    appearance.theme = "custom";
-    appearance.customColor = event.target.value;
-    applyAppearance();
-    await saveCurrentState();
-  });
-}
-
+  document.querySelectorAll
