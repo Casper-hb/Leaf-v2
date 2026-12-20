@@ -1,0 +1,19 @@
+{
+  "name": "Leaf - PDF Reader",
+  "short_name": "Leaf",
+  "description": "Your personal offline PDF library",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101713",
+  "theme_color": "#101713",
+  "icons": [
+    {
+      "src": "leaf-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
