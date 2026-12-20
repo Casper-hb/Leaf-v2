@@ -8,13 +8,14 @@ let currentPdf = null;
 let currentPage = 1;
 let totalPages = 0;
 let renderTask = null;
+let turning = false;
+
+let viewMode = "auto";
+let currentMode = "single";
+let resizeTimer = null;
 
 let appearance = {
   theme: "light",
-  font: "Georgia",
-  size: 19,
-  line: 1.65,
-  margin: 24,
   customColor: "#f5f0e6"
 };
 
@@ -76,6 +77,8 @@ function saveState(state) {
     request.onerror = () => reject(request.error);
   });
 }
+
+/* LIBRARY */
 
 function formatSize(bytes) {
   return bytes < 1048576
@@ -152,6 +155,8 @@ async function importFiles(files) {
   await renderLibrary();
 }
 
+/* PDF READER */
+
 async function openBook(id) {
   const books = await getAllBooks();
   const book = books.find(item => item.id === id);
@@ -169,12 +174,18 @@ async function openBook(id) {
     totalPages = currentPdf.numPages;
 
     const state = await getState(id);
-    currentPage = Math.min(state.page || 1, totalPages);
+
+    currentPage = Math.min(
+      Math.max(state.page || 1, 1),
+      totalPages
+    );
 
     appearance = {
       ...appearance,
       ...(state.appearance || {})
     };
+
+    viewMode = state.viewMode || "auto";
 
     $("readerTitle").textContent = book.name;
     $("reader").classList.remove("hidden");
@@ -183,47 +194,96 @@ async function openBook(id) {
 
     updateBookmarkButton(state.bookmarks || []);
     applyAppearance();
-
-    await renderPage();
+    updateOrientationMode();
+    await renderSpread();
 
   } catch (error) {
     console.error(error);
-    alert("Could not open this PDF. Connect to the internet and try again.");
+    alert("Could not open this PDF. Please reconnect and try again.");
   }
 }
 
-async function renderPage() {
-  if (!currentPdf) return;
+/* PAGE RENDERING */
 
-  if (renderTask) {
-    try {
-      renderTask.cancel();
-      await renderTask.promise;
-    } catch (_) {}
-
-    renderTask = null;
-  }
-
-  const page = await currentPdf.getPage(currentPage);
-  const canvas = $("pdfCanvas");
+async function renderPdfPage(pageNumber, canvas, slot) {
   const context = canvas.getContext("2d");
 
-  const width = $("pdfContainer").clientWidth - 24;
+  if (!currentPdf || pageNumber < 1 || pageNumber > totalPages) {
+    canvas.width = 1;
+    canvas.height = 1;
+    return;
+  }
+
+  const page = await currentPdf.getPage(pageNumber);
+
+  const availableWidth = Math.max(100, slot.clientWidth - 12);
+  const availableHeight = Math.max(100, slot.clientHeight - 12);
+
   const original = page.getViewport({ scale: 1 });
-  const scale = Math.min(2, Math.max(0.5, width / original.width));
+
+  const scale = Math.min(
+    availableWidth / original.width,
+    availableHeight / original.height,
+    2
+  );
+
   const viewport = page.getViewport({ scale });
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
 
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
+  canvas.width = Math.floor(viewport.width * ratio);
+  canvas.height = Math.floor(viewport.height * ratio);
 
-  renderTask = page.render({
+  canvas.style.width = `${viewport.width}px`;
+  canvas.style.height = `${viewport.height}px`;
+
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+  await page.render({
     canvasContext: context,
     viewport
-  });
+  }).promise;
+}
 
-  await renderTask.promise;
+async function renderSpread() {
+  if (!currentPdf || turning) return;
 
-  $("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
+  const leftSlot = $("leftPage");
+  const rightSlot = $("rightPage");
+
+  const leftCanvas = $("leftCanvas");
+  const rightCanvas = $("rightCanvas");
+
+  const spread = $("bookSpread");
+
+  spread.classList.toggle("single-mode", currentMode === "single");
+  spread.classList.toggle("double-mode", currentMode === "double");
+
+  leftSlot.classList.toggle("hidden", currentMode === "single");
+
+  if (currentMode === "single") {
+    await renderPdfPage(
+      currentPage,
+      rightCanvas,
+      rightSlot
+    );
+  } else {
+    await renderPdfPage(
+      currentPage,
+      leftCanvas,
+      leftSlot
+    );
+
+    await renderPdfPage(
+      currentPage + 1,
+      rightCanvas,
+      rightSlot
+    );
+  }
+
+  $("pageInfo").textContent =
+    currentMode === "single"
+      ? `Page ${currentPage} of ${totalPages}`
+      : `Pages ${currentPage}–${Math.min(currentPage + 1, totalPages)} of ${totalPages}`;
 
   const state = await getState(currentBook.id);
   updateBookmarkButton(state.bookmarks || []);
@@ -231,52 +291,182 @@ async function renderPage() {
   await saveCurrentState();
 }
 
-async function saveCurrentState() {
-  if (!currentBook) return;
+/* SINGLE AND DOUBLE PAGE MODES */
 
-  const old = await getState(currentBook.id);
-
-  await saveState({
-    ...old,
-    bookId: currentBook.id,
-    page: currentPage,
-    appearance
-  });
-}
-
-async function changePage(direction) {
-  const next = currentPage + direction;
-
-  if (next < 1 || next > totalPages) return;
-
-  currentPage = next;
-  await renderPage();
-}
-
-function closeReader() {
-  if (renderTask) {
-    try {
-      renderTask.cancel();
-    } catch (_) {}
-
-    renderTask = null;
+function updateOrientationMode() {
+  if (viewMode === "auto") {
+    currentMode = window.matchMedia("(orientation: landscape)").matches
+      ? "double"
+      : "single";
+  } else {
+    currentMode = viewMode;
   }
 
-  currentPdf = null;
-  currentBook = null;
+  $("singleModeBtn").classList.toggle(
+    "active",
+    currentMode === "single"
+  );
 
-  $("reader").classList.add("hidden");
-  $("main").classList.remove("hidden");
-  $("addBookBtn").classList.remove("hidden");
+  $("doubleModeBtn").classList.toggle(
+    "active",
+    currentMode === "double"
+  );
 
-  renderLibrary();
+  $("bookSpread").classList.toggle(
+    "single-mode",
+    currentMode === "single"
+  );
+
+  $("bookSpread").classList.toggle(
+    "double-mode",
+    currentMode === "double"
+  );
+
+  $("leftPage").classList.toggle(
+    "hidden",
+    currentMode === "single"
+  );
 }
+
+async function setViewMode(mode) {
+  if (turning) return;
+
+  viewMode = mode;
+  currentMode = mode;
+
+  $("singleModeBtn").classList.toggle(
+    "active",
+    mode === "single"
+  );
+
+  $("doubleModeBtn").classList.toggle(
+    "active",
+    mode === "double"
+  );
+
+  await renderSpread();
+}
+
+/* PAGE CURL */
+
+async function animatePageTurn(direction) {
+  if (!currentPdf || turning) return;
+
+  const step = currentMode === "double" ? 2 : 1;
+  const destination = currentPage + direction * step;
+
+  if (destination < 1 || destination > totalPages) return;
+
+  turning = true;
+
+  const layer = $("pageTurnLayer");
+  const front = $("turnFrontCanvas");
+  const back = $("turnBackCanvas");
+
+  const spread = $("bookSpread");
+
+  const isDouble = currentMode === "double";
+
+  const turningSlot = direction > 0
+    ? (isDouble ? $("rightPage") : $("rightPage"))
+    : (isDouble ? $("leftPage") : $("rightPage"));
+
+  const targetPage = direction > 0
+    ? (isDouble ? currentPage + 2 : currentPage + 1)
+    : (isDouble ? currentPage - 1 : currentPage - 1);
+
+  const targetSlot = turningSlot;
+
+  layer.className = "page-turn-layer";
+  layer.classList.remove("hidden");
+
+  if (direction > 0) {
+    layer.style.left = "auto";
+    layer.style.right = "0";
+    layer.style.width = isDouble ? "50%" : "100%";
+  } else {
+    layer.style.right = "auto";
+    layer.style.left = "0";
+    layer.style.width = isDouble ? "50%" : "100%";
+  }
+
+  await renderPdfPage(
+    direction > 0
+      ? (isDouble ? currentPage + 1 : currentPage)
+      : currentPage,
+    front,
+    turningSlot
+  );
+
+  await renderPdfPage(
+    targetPage,
+    back,
+    targetSlot
+  );
+
+  layer.classList.add(
+    direction > 0 ? "turn-next" : "turn-previous"
+  );
+
+  await new Promise(resolve => {
+    layer.addEventListener("animationend", resolve, { once: true });
+  });
+
+  layer.className = "page-turn-layer hidden";
+
+  layer.style.left = "";
+  layer.style.right = "";
+  layer.style.width = "";
+
+  currentPage = destination;
+
+  turning = false;
+
+  await renderSpread();
+}
+
+function changePage(direction) {
+  return animatePageTurn(direction);
+}
+
+/* SWIPE GESTURES */
+
+function setupPageSwipe() {
+  const area = $("pageStage");
+
+  let startX = 0;
+  let startY = 0;
+
+  area.style.touchAction = "pan-y";
+
+  area.addEventListener("touchstart", event => {
+    if (event.touches.length !== 1 || turning) return;
+
+    startX = event.touches[0].clientX;
+    startY = event.touches[0].clientY;
+  }, { passive: true });
+
+  area.addEventListener("touchend", event => {
+    if (event.changedTouches.length !== 1 || turning) return;
+
+    const dx = event.changedTouches[0].clientX - startX;
+    const dy = event.changedTouches[0].clientY - startY;
+
+    if (Math.abs(dx) < 55) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+
+    changePage(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
+/* BOOKMARKS */
 
 async function toggleBookmark() {
   if (!currentBook) return;
 
   const state = await getState(currentBook.id);
   const bookmarks = state.bookmarks || [];
+
   const index = bookmarks.indexOf(currentPage);
 
   if (index >= 0) {
@@ -290,7 +480,8 @@ async function toggleBookmark() {
     bookId: currentBook.id,
     page: currentPage,
     bookmarks,
-    appearance
+    appearance,
+    viewMode
   });
 
   updateBookmarkButton(bookmarks);
@@ -301,128 +492,7 @@ function updateBookmarkButton(bookmarks) {
     bookmarks.includes(currentPage) ? "★" : "☆";
 }
 
-function createAppearancePanel() {
-  if ($("appearancePanel")) return;
-
-  const panel = document.createElement("section");
-  panel.id = "appearancePanel";
-  panel.className = "appearance-panel hidden";
-
-  panel.innerHTML = `
-    <h2>Reading Appearance</h2>
-
-    <div class="appearance-group">
-      <label>Page theme</label>
-      <div class="theme-options">
-        <button class="theme-option" data-theme="light">
-          <span class="theme-swatch" style="background:#fff"></span>
-          Light
-        </button>
-        <button class="theme-option" data-theme="sepia">
-          <span class="theme-swatch" style="background:#e9d9b9"></span>
-          Sepia
-        </button>
-        <button class="theme-option" data-theme="dark">
-          <span class="theme-swatch" style="background:#25282c"></span>
-          Dark
-        </button>
-        <button class="theme-option" data-theme="mint">
-          <span class="theme-swatch" style="background:#d9eee0"></span>
-          Mint
-        </button>
-      </div>
-    </div>
-
-    <div class="appearance-group">
-      <label>Font</label>
-      <div class="font-options">
-        <button class="font-option" data-font="Georgia">Serif</button>
-        <button class="font-option" data-font="Arial">Sans</button>
-        <button class="font-option" data-font="Verdana">Verdana</button>
-        <button class="font-option" data-font="Times New Roman">Classic</button>
-      </div>
-    </div>
-
-    <div class="appearance-group">
-      <label>Text size <span id="sizeValue" class="appearance-value"></span></label>
-      <input id="sizeRange" type="range" min="12" max="32" value="19">
-    </div>
-
-    <div class="appearance-group">
-      <label>Line spacing <span id="lineValue" class="appearance-value"></span></label>
-      <input id="lineRange" type="range" min="1.2" max="2.2" step="0.05" value="1.65">
-    </div>
-
-    <div class="appearance-group">
-      <label>Page margins <span id="marginValue" class="appearance-value"></span></label>
-      <input id="marginRange" type="range" min="8" max="48" value="24">
-    </div>
-
-    <div class="appearance-group">
-      <label>Custom background colour</label>
-      <input id="customColor" type="color" value="#f5f0e6">
-    </div>
-
-    <button id="resetAppearance" class="open-book">Reset appearance</button>
-  `;
-
-  $("reader").append(panel);
-
-  panel.querySelectorAll("[data-theme]").forEach(button => {
-    button.addEventListener("click", () => {
-      appearance.theme = button.dataset.theme;
-      applyAppearance();
-      saveCurrentState();
-    });
-  });
-
-  panel.querySelectorAll("[data-font]").forEach(button => {
-    button.addEventListener("click", () => {
-      appearance.font = button.dataset.font;
-      applyAppearance();
-      saveCurrentState();
-    });
-  });
-
-  $("sizeRange").addEventListener("input", event => {
-    appearance.size = Number(event.target.value);
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("lineRange").addEventListener("input", event => {
-    appearance.line = Number(event.target.value);
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("marginRange").addEventListener("input", event => {
-    appearance.margin = Number(event.target.value);
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("customColor").addEventListener("input", event => {
-    appearance.customColor = event.target.value;
-    appearance.theme = "custom";
-    applyAppearance();
-    saveCurrentState();
-  });
-
-  $("resetAppearance").addEventListener("click", () => {
-    appearance = {
-      theme: "light",
-      font: "Georgia",
-      size: 19,
-      line: 1.65,
-      margin: 24,
-      customColor: "#f5f0e6"
-    };
-
-    applyAppearance();
-    saveCurrentState();
-  });
-}
+/* APPEARANCE */
 
 function applyAppearance() {
   const reader = $("reader");
@@ -436,27 +506,15 @@ function applyAppearance() {
 
   if (appearance.theme !== "custom") {
     reader.classList.add("theme-" + appearance.theme);
-  }
-
-  reader.style.setProperty("--reader-font", appearance.font);
-  reader.style.setProperty("--reader-size", appearance.size + "px");
-  reader.style.setProperty("--reader-line", appearance.line);
-  reader.style.setProperty("--reader-margin", appearance.margin + "px");
-
-  if (appearance.theme === "custom") {
-    reader.style.setProperty("--reader-bg", appearance.customColor);
-  } else {
     reader.style.removeProperty("--reader-bg");
+  } else {
+    reader.style.setProperty(
+      "--reader-bg",
+      appearance.customColor
+    );
   }
 
-  $("sizeRange").value = appearance.size;
-  $("lineRange").value = appearance.line;
-  $("marginRange").value = appearance.margin;
   $("customColor").value = appearance.customColor;
-
-  $("sizeValue").textContent = appearance.size + " px";
-  $("lineValue").textContent = appearance.line.toFixed(2);
-  $("marginValue").textContent = appearance.margin + " px";
 
   document.querySelectorAll("[data-theme]").forEach(button => {
     button.classList.toggle(
@@ -464,47 +522,95 @@ function applyAppearance() {
       button.dataset.theme === appearance.theme
     );
   });
+}
 
-  document.querySelectorAll("[data-font]").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.font === appearance.font
-    );
+function setupAppearance() {
+  $("appearanceBtn").addEventListener("click", () => {
+    $("appearancePanel").classList.toggle("hidden");
+  });
+
+  document.querySelectorAll("[data-theme]").forEach(button => {
+    button.addEventListener("click", async () => {
+      appearance.theme = button.dataset.theme;
+      applyAppearance();
+      await saveCurrentState();
+    });
+  });
+
+  $("customColor").addEventListener("input", async event => {
+    appearance.theme = "custom";
+    appearance.customColor = event.target.value;
+    applyAppearance();
+    await saveCurrentState();
   });
 }
 
-function setupPageSwipe() {
-  const area = $("pdfContainer");
+/* SAVE READING POSITION */
 
-  let startX = 0;
-  let startY = 0;
+async function saveCurrentState() {
+  if (!currentBook) return;
 
-  // Allow vertical scrolling while detecting horizontal swipes.
-  area.style.touchAction = "pan-y";
+  const old = await getState(currentBook.id);
 
-  area.addEventListener("touchstart", event => {
-    if (event.touches.length !== 1) return;
-
-    startX = event.touches[0].clientX;
-    startY = event.touches[0].clientY;
-  }, { passive: true });
-
-  area.addEventListener("touchend", event => {
-    if (event.changedTouches.length !== 1) return;
-
-    const dx = event.changedTouches[0].clientX - startX;
-    const dy = event.changedTouches[0].clientY - startY;
-
-    if (Math.abs(dx) < 60) return;
-    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
-
-    if (dx < 0) {
-      changePage(1);
-    } else {
-      changePage(-1);
-    }
-  }, { passive: true });
+  await saveState({
+    ...old,
+    bookId: currentBook.id,
+    page: currentPage,
+    appearance,
+    viewMode
+  });
 }
+
+/* RESIZE AND ROTATION */
+
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+
+  resizeTimer = setTimeout(async () => {
+    if (!currentPdf || turning) return;
+
+    updateOrientationMode();
+    await renderSpread();
+  }, 180);
+});
+
+/* READER EXIT */
+
+function closeReader() {
+  if (renderTask) {
+    try {
+      renderTask.cancel();
+    } catch (_) {}
+  }
+
+  currentPdf = null;
+  currentBook = null;
+  turning = false;
+
+  $("reader").classList.add("hidden");
+  $("main").classList.remove("hidden");
+  $("addBookBtn").classList.remove("hidden");
+
+  $("pageTurnLayer").classList.add("hidden");
+
+  renderLibrary();
+}
+
+/* FULLSCREEN */
+
+async function toggleFullscreen() {
+  try {
+    if (!document.fullscreenElement) {
+      await $("reader").requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch (error) {
+    console.log("Fullscreen unavailable:", error);
+  }
+}
+
+/* INITIAL SETUP */
 
 function setup() {
   $("addBookBtn").addEventListener("click", () => {
@@ -527,35 +633,38 @@ function setup() {
   });
 
   $("backBtn").addEventListener("click", closeReader);
-  $("prevPage").addEventListener("click", () => changePage(-1));
-  $("nextPage").addEventListener("click", () => changePage(1));
+
+  $("prevPage").addEventListener("click", () => {
+    changePage(-1);
+  });
+
+  $("nextPage").addEventListener("click", () => {
+    changePage(1);
+  });
+
   $("bookmarkBtn").addEventListener("click", toggleBookmark);
 
-  // Enable finger-swipe page turning.
-  setupPageSwipe();
-
-  const appearanceButton = document.createElement("button");
-  appearanceButton.className = "icon-btn";
-  appearanceButton.textContent = "Aa";
-  appearanceButton.title = "Reading Appearance";
-
-  $("readerTitle").parentNode.insertBefore(
-    appearanceButton,
-    $("bookmarkBtn")
-  );
-
-  createAppearancePanel();
-
-  appearanceButton.addEventListener("click", () => {
-    $("appearancePanel").classList.toggle("hidden");
+  $("singleModeBtn").addEventListener("click", () => {
+    setViewMode("single");
   });
+
+  $("doubleModeBtn").addEventListener("click", () => {
+    setViewMode("double");
+  });
+
+  $("fullscreenBtn").addEventListener("click", toggleFullscreen);
+
+  setupPageSwipe();
+  setupAppearance();
 }
+
+/* START APP */
 
 async function start() {
   setup();
 
   if (!window.pdfjsLib) {
-    alert("PDF reader could not load. Connect to the internet and reload Reading Room.");
+    alert("PDF reader could not load. Connect to the internet and reload.");
     return;
   }
 
@@ -563,6 +672,7 @@ async function start() {
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
   db = await openDatabase();
+
   await renderLibrary();
 }
 
