@@ -1,6 +1,7 @@
+
 {
-  "name": "Leaf - PDF Reader",
-  "short_name": "Leaf",
+  "name": "Reading Room",
+  "short_name": "Reading Room",
   "description": "Your personal offline PDF library",
   "start_url": "./",
   "scope": "./",
