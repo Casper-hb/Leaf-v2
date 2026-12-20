@@ -17,7 +17,6 @@
 <body>
   <div id="app">
 
-    <!-- LIBRARY -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-icon">✦</span>
@@ -53,7 +52,6 @@
 
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
 
-    <!-- PDF READER -->
     <section id="reader" class="reader hidden">
 
       <header class="reader-header">
@@ -62,19 +60,18 @@
         <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark page">☆</button>
       </header>
 
-      <!-- READING TOOLBAR -->
       <nav class="reader-toolbar">
         <div class="view-switch">
-          <button id="singleModeBtn" class="view-btn active">Single</button>
-          <button id="doubleModeBtn" class="view-btn">Double</button>
+          <button id="reflowModeBtn" class="view-btn active">Reflow</button>
+          <button id="pdfModeBtn" class="view-btn">Original PDF</button>
         </div>
 
         <button id="appearanceBtn" class="icon-btn" aria-label="Reading appearance">Aa</button>
         <button id="fullscreenBtn" class="icon-btn" aria-label="Fullscreen">⛶</button>
       </nav>
 
-      <!-- APPEARANCE SETTINGS -->
       <section id="appearancePanel" class="appearance-panel hidden">
+
         <h3>Reading appearance</h3>
 
         <div class="appearance-group">
@@ -88,16 +85,46 @@
         </div>
 
         <div class="appearance-group">
-          <label>Custom background</label>
+          <label for="fontFamily">Font style</label>
+          <select id="fontFamily">
+            <option value="Georgia">Georgia</option>
+            <option value="serif">Classic Serif</option>
+            <option value="Arial">Arial</option>
+            <option value="Verdana">Verdana</option>
+            <option value="system-ui">System</option>
+            <option value="monospace">Monospace</option>
+          </select>
+        </div>
+
+        <div class="appearance-group">
+          <label for="fontSize">Font size: <span id="fontSizeValue">18</span> px</label>
+          <input id="fontSize" type="range" min="13" max="34" value="18">
+        </div>
+
+        <div class="appearance-group">
+          <label for="lineSpacing">Line spacing</label>
+          <input id="lineSpacing" type="range" min="1.2" max="2.2" step="0.1" value="1.7">
+        </div>
+
+        <div class="appearance-group">
+          <label for="readingWidth">Text width</label>
+          <input id="readingWidth" type="range" min="480" max="1000" step="20" value="760">
+        </div>
+
+        <div class="appearance-group">
+          <label for="customColor">Custom page colour</label>
           <input id="customColor" type="color" value="#f5f0e6">
         </div>
+
       </section>
 
-      <!-- PAGE AREA -->
       <div id="pageStage" class="page-stage">
 
-        <div id="bookSpread" class="book-spread single-mode">
+        <article id="reflowContent" class="reflow-content">
+          <p class="reflow-placeholder">Your book will appear here.</p>
+        </article>
 
+        <div id="bookSpread" class="book-spread single-mode hidden">
           <div id="leftPage" class="page-slot hidden">
             <canvas id="leftCanvas"></canvas>
           </div>
@@ -106,7 +133,6 @@
             <canvas id="rightCanvas"></canvas>
           </div>
 
-          <!-- Animation overlay -->
           <div id="pageTurnLayer" class="page-turn-layer hidden">
             <div class="page-turn-front">
               <canvas id="turnFrontCanvas"></canvas>
@@ -115,24 +141,21 @@
               <canvas id="turnBackCanvas"></canvas>
             </div>
           </div>
-
         </div>
+
       </div>
 
-      <!-- PAGE NAVIGATION -->
       <footer class="reader-footer">
         <button id="prevPage" class="page-nav-btn" aria-label="Previous page">‹</button>
-
         <div class="page-position">
           <span id="pageInfo">Page 1</span>
         </div>
-
         <button id="nextPage" class="page-nav-btn" aria-label="Next page">›</button>
       </footer>
 
     </section>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
