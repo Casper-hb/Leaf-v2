@@ -1,4 +1,3 @@
-
 const DB_NAME = "leaf-v2-library";
 const DB_VERSION = 1;
 
@@ -21,8 +20,15 @@ let appearance = {
 
 const $ = id => document.getElementById(id);
 
+/* DATABASE */
+
 function openDatabase() {
   return new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+      reject(new Error("This browser does not support local storage."));
+      return;
+    }
+
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = () => {
@@ -33,48 +39,91 @@ function openDatabase() {
       }
 
       if (!database.objectStoreNames.contains("readingState")) {
-        database.createObjectStore("readingState", { keyPath: "bookId" });
+        database.createObjectStore("readingState", {
+          keyPath: "bookId"
+        });
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+
+      database.onversionchange = () => database.close();
+
+      resolve(database);
+    };
+
+    request.onerror = () => {
+      reject(request.error || new Error("Database could not open."));
+    };
+
+    request.onblocked = () => {
+      console.warn("Database opening is blocked by another tab.");
+    };
   });
 }
 
 function store(name, mode = "readonly") {
+  if (!db) {
+    throw new Error("Database is not ready. Please reload Reading Room.");
+  }
+
+  if (!db.objectStoreNames.contains(name)) {
+    throw new Error("Storage area not found: " + name);
+  }
+
   return db.transaction(name, mode).objectStore(name);
 }
 
 function getAllBooks() {
   return new Promise((resolve, reject) => {
-    const request = store("books").getAll();
-    request.onsuccess = () => resolve(request.result || []);
-    request.onerror = () => reject(request.error);
+    try {
+      const request = store("books").getAll();
+
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
+    } catch (error) {
+      reject(error);
+    }
   });
 }
 
 function saveBook(book) {
   return new Promise((resolve, reject) => {
-    const request = store("books", "readwrite").put(book);
-    request.onsuccess = resolve;
-    request.onerror = () => reject(request.error);
+    try {
+      const request = store("books", "readwrite").put(book);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    } catch (error) {
+      reject(error);
+    }
   });
 }
 
 function getState(id) {
   return new Promise((resolve, reject) => {
-    const request = store("readingState").get(id);
-    request.onsuccess = () => resolve(request.result || {});
-    request.onerror = () => reject(request.error);
+    try {
+      const request = store("readingState").get(id);
+
+      request.onsuccess = () => resolve(request.result || {});
+      request.onerror = () => reject(request.error);
+    } catch (error) {
+      reject(error);
+    }
   });
 }
 
 function saveState(state) {
   return new Promise((resolve, reject) => {
-    const request = store("readingState", "readwrite").put(state);
-    request.onsuccess = resolve;
-    request.onerror = () => reject(request.error);
+    try {
+      const request = store("readingState", "readwrite").put(state);
+
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    } catch (error) {
+      reject(error);
+    }
   });
 }
 
@@ -102,6 +151,7 @@ async function renderLibrary() {
         <h3>Your library is waiting</h3>
         <p>Import a PDF to begin reading.</p>
       </div>`;
+
     return;
   }
 
@@ -138,11 +188,17 @@ async function renderLibrary() {
 }
 
 async function importFiles(files) {
+  if (!db) {
+    throw new Error("Database is still connecting. Please try again.");
+  }
+
   for (const file of files) {
     if (!file.name.toLowerCase().endsWith(".pdf")) continue;
 
     const book = {
-      id: crypto.randomUUID(),
+      id: crypto.randomUUID
+        ? crypto.randomUUID()
+        : "book-" + Date.now() + "-" + Math.random().toString(16).slice(2),
       name: file.name,
       size: file.size,
       data: await file.arrayBuffer(),
@@ -195,6 +251,7 @@ async function openBook(id) {
     updateBookmarkButton(state.bookmarks || []);
     applyAppearance();
     updateOrientationMode();
+
     await renderSpread();
 
   } catch (error) {
@@ -363,19 +420,15 @@ async function animatePageTurn(direction) {
   const front = $("turnFrontCanvas");
   const back = $("turnBackCanvas");
 
-  const spread = $("bookSpread");
-
   const isDouble = currentMode === "double";
 
   const turningSlot = direction > 0
-    ? (isDouble ? $("rightPage") : $("rightPage"))
+    ? $("rightPage")
     : (isDouble ? $("leftPage") : $("rightPage"));
 
   const targetPage = direction > 0
     ? (isDouble ? currentPage + 2 : currentPage + 1)
-    : (isDouble ? currentPage - 1 : currentPage - 1);
-
-  const targetSlot = turningSlot;
+    : currentPage - 1;
 
   layer.className = "page-turn-layer";
   layer.classList.remove("hidden");
@@ -390,35 +443,55 @@ async function animatePageTurn(direction) {
     layer.style.width = isDouble ? "50%" : "100%";
   }
 
-  await renderPdfPage(
-    direction > 0
-      ? (isDouble ? currentPage + 1 : currentPage)
-      : currentPage,
-    front,
-    turningSlot
-  );
+  try {
+    await renderPdfPage(
+      direction > 0
+        ? (isDouble ? currentPage + 1 : currentPage)
+        : currentPage,
+      front,
+      turningSlot
+    );
 
-  await renderPdfPage(
-    targetPage,
-    back,
-    targetSlot
-  );
+    await renderPdfPage(
+      targetPage,
+      back,
+      turningSlot
+    );
 
-  layer.classList.add(
-    direction > 0 ? "turn-next" : "turn-previous"
-  );
+    layer.classList.add(
+      direction > 0 ? "turn-next" : "turn-previous"
+    );
 
-  await new Promise(resolve => {
-    layer.addEventListener("animationend", resolve, { once: true });
-  });
+    await new Promise(resolve => {
+      let finished = false;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(fallback);
+        layer.removeEventListener("animationend", finish);
+        resolve();
+      };
+
+      const fallback = setTimeout(finish, 900);
+
+      layer.addEventListener("animationend", finish, {
+        once: true
+      });
+    });
+
+    currentPage = destination;
+
+  } catch (error) {
+    console.error("Page turn error:", error);
+    currentPage = destination;
+  }
 
   layer.className = "page-turn-layer hidden";
 
   layer.style.left = "";
   layer.style.right = "";
   layer.style.width = "";
-
-  currentPage = destination;
 
   turning = false;
 
@@ -548,7 +621,7 @@ function setupAppearance() {
 /* SAVE READING POSITION */
 
 async function saveCurrentState() {
-  if (!currentBook) return;
+  if (!currentBook || !db) return;
 
   const old = await getState(currentBook.id);
 
@@ -661,8 +734,7 @@ function setup() {
 /* START APP */
 
 async function start() {
-  setup();
-
+  // First make sure PDF.js is available.
   if (!window.pdfjsLib) {
     alert("PDF reader could not load. Connect to the internet and reload.");
     return;
@@ -671,7 +743,11 @@ async function start() {
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
+  // Connect to the database BEFORE enabling any app buttons.
   db = await openDatabase();
+
+  // Only now activate the app.
+  setup();
 
   await renderLibrary();
 }
