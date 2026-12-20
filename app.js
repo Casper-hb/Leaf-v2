@@ -8,6 +8,7 @@ let currentPdf = null;
 let currentPage = 1;
 let totalPages = 0;
 let renderTask = null;
+
 let appearance = {
   theme: "light",
   font: "Georgia",
@@ -84,6 +85,7 @@ function formatSize(bytes) {
 
 async function renderLibrary() {
   const books = await getAllBooks();
+
   $("bookCount").textContent =
     `${books.length} ${books.length === 1 ? "book" : "books"}`;
 
@@ -153,6 +155,7 @@ async function importFiles(files) {
 async function openBook(id) {
   const books = await getAllBooks();
   const book = books.find(item => item.id === id);
+
   if (!book) return;
 
   currentBook = book;
@@ -167,15 +170,22 @@ async function openBook(id) {
 
     const state = await getState(id);
     currentPage = Math.min(state.page || 1, totalPages);
-    appearance = { ...appearance, ...(state.appearance || {}) };
+
+    appearance = {
+      ...appearance,
+      ...(state.appearance || {})
+    };
 
     $("readerTitle").textContent = book.name;
     $("reader").classList.remove("hidden");
     $("main").classList.add("hidden");
     $("addBookBtn").classList.add("hidden");
 
+    updateBookmarkButton(state.bookmarks || []);
     applyAppearance();
+
     await renderPage();
+
   } catch (error) {
     console.error(error);
     alert("Could not open this PDF. Connect to the internet and try again.");
@@ -190,6 +200,7 @@ async function renderPage() {
       renderTask.cancel();
       await renderTask.promise;
     } catch (_) {}
+
     renderTask = null;
   }
 
@@ -214,6 +225,9 @@ async function renderPage() {
 
   $("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
 
+  const state = await getState(currentBook.id);
+  updateBookmarkButton(state.bookmarks || []);
+
   await saveCurrentState();
 }
 
@@ -232,6 +246,7 @@ async function saveCurrentState() {
 
 async function changePage(direction) {
   const next = currentPage + direction;
+
   if (next < 1 || next > totalPages) return;
 
   currentPage = next;
@@ -240,7 +255,10 @@ async function changePage(direction) {
 
 function closeReader() {
   if (renderTask) {
-    try { renderTask.cancel(); } catch (_) {}
+    try {
+      renderTask.cancel();
+    } catch (_) {}
+
     renderTask = null;
   }
 
@@ -261,8 +279,11 @@ async function toggleBookmark() {
   const bookmarks = state.bookmarks || [];
   const index = bookmarks.indexOf(currentPage);
 
-  if (index >= 0) bookmarks.splice(index, 1);
-  else bookmarks.push(currentPage);
+  if (index >= 0) {
+    bookmarks.splice(index, 1);
+  } else {
+    bookmarks.push(currentPage);
+  }
 
   await saveState({
     ...state,
@@ -275,7 +296,7 @@ async function toggleBookmark() {
   updateBookmarkButton(bookmarks);
 }
 
-async function updateBookmarkButton(bookmarks) {
+function updateBookmarkButton(bookmarks) {
   $("bookmarkBtn").textContent =
     bookmarks.includes(currentPage) ? "★" : "☆";
 }
@@ -397,6 +418,7 @@ function createAppearancePanel() {
       margin: 24,
       customColor: "#f5f0e6"
     };
+
     applyAppearance();
     saveCurrentState();
   });
@@ -406,7 +428,10 @@ function applyAppearance() {
   const reader = $("reader");
 
   reader.classList.remove(
-    "theme-light", "theme-sepia", "theme-dark", "theme-mint"
+    "theme-light",
+    "theme-sepia",
+    "theme-dark",
+    "theme-mint"
   );
 
   if (appearance.theme !== "custom") {
@@ -435,19 +460,56 @@ function applyAppearance() {
 
   document.querySelectorAll("[data-theme]").forEach(button => {
     button.classList.toggle(
-      "active", button.dataset.theme === appearance.theme
+      "active",
+      button.dataset.theme === appearance.theme
     );
   });
 
   document.querySelectorAll("[data-font]").forEach(button => {
     button.classList.toggle(
-      "active", button.dataset.font === appearance.font
+      "active",
+      button.dataset.font === appearance.font
     );
   });
 }
 
+function setupPageSwipe() {
+  const area = $("pdfContainer");
+
+  let startX = 0;
+  let startY = 0;
+
+  // Allow vertical scrolling while detecting horizontal swipes.
+  area.style.touchAction = "pan-y";
+
+  area.addEventListener("touchstart", event => {
+    if (event.touches.length !== 1) return;
+
+    startX = event.touches[0].clientX;
+    startY = event.touches[0].clientY;
+  }, { passive: true });
+
+  area.addEventListener("touchend", event => {
+    if (event.changedTouches.length !== 1) return;
+
+    const dx = event.changedTouches[0].clientX - startX;
+    const dy = event.changedTouches[0].clientY - startY;
+
+    if (Math.abs(dx) < 60) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+
+    if (dx < 0) {
+      changePage(1);
+    } else {
+      changePage(-1);
+    }
+  }, { passive: true });
+}
+
 function setup() {
-  $("addBookBtn").addEventListener("click", () => $("fileInput").click());
+  $("addBookBtn").addEventListener("click", () => {
+    $("fileInput").click();
+  });
 
   $("fileInput").addEventListener("change", async event => {
     try {
@@ -456,6 +518,7 @@ function setup() {
       console.error(error);
       alert("Import failed: " + error.message);
     }
+
     event.target.value = "";
   });
 
@@ -468,13 +531,17 @@ function setup() {
   $("nextPage").addEventListener("click", () => changePage(1));
   $("bookmarkBtn").addEventListener("click", toggleBookmark);
 
+  // Enable finger-swipe page turning.
+  setupPageSwipe();
+
   const appearanceButton = document.createElement("button");
   appearanceButton.className = "icon-btn";
   appearanceButton.textContent = "Aa";
   appearanceButton.title = "Reading Appearance";
 
   $("readerTitle").parentNode.insertBefore(
-    appearanceButton, $("bookmarkBtn")
+    appearanceButton,
+    $("bookmarkBtn")
   );
 
   createAppearancePanel();
@@ -488,7 +555,7 @@ async function start() {
   setup();
 
   if (!window.pdfjsLib) {
-    alert("PDF reader could not load. Connect to the internet and reload Leaf.");
+    alert("PDF reader could not load. Connect to the internet and reload Reading Room.");
     return;
   }
 
@@ -501,5 +568,5 @@ async function start() {
 
 start().catch(error => {
   console.error(error);
-  alert("Leaf could not start: " + error.message);
+  alert("Reading Room could not start: " + error.message);
 });
