@@ -1,1 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="Leaf — your personal offline PDF library">
+  <title>Leaf — PDF Library</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="leaf-icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">✦</span>
+        <span>leaf</span>
+      </div>
+      <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">◐</button>
+    </header>
 
+    <main id="main">
+      <section class="welcome">
+        <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
+        <h1>Every book,<br>one quiet place.</h1>
+        <p class="subtitle">Your reading space. Your books. Your control.</p>
+      </section>
+
+      <section class="library-heading">
+        <h2>My library</h2>
+        <span id="bookCount">0 books</span>
+      </section>
+
+      <section id="bookList" class="book-list">
+        <div class="empty-state">
+          <div class="empty-icon">⌑</div>
+          <h3>Your library is waiting</h3>
+          <p>Import a PDF to begin reading.</p>
+        </div>
+      </section>
+    </main>
+
+    <button id="addBookBtn" class="add-btn">
+      <span>＋</span> Add a book
+    </button>
+
+    <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+
+    <section id="reader" class="reader hidden">
+      <header class="reader-header">
+        <button id="backBtn" class="icon-btn">←</button>
+        <div id="readerTitle">Reading</div>
+        <button id="bookmarkBtn" class="icon-btn">☆</button>
+      </header>
+      <div class="reader-controls">
+        <button id="prevPage">Previous</button>
+        <span id="pageInfo">Page 1</span>
+        <button id="nextPage">Next</button>
+      </div>
+      <div id="pdfContainer">
+        <canvas id="pdfCanvas"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
