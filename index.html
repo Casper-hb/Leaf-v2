@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#101713">
   <meta name="description" content="Reading Room — your personal offline library">
+
   <title>Reading Room</title>
 
   <link rel="manifest" href="manifest.webmanifest">
@@ -15,147 +16,241 @@
 </head>
 
 <body>
-  <div id="app">
 
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-icon">✦</span>
-        <span>Reading Room</span>
-      </div>
-      <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">◐</button>
-    </header>
+<div id="app">
 
-    <main id="main">
-      <section class="welcome">
-        <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
-        <h1>Every book,<br>one quiet place.</h1>
-        <p class="subtitle">Your reading space. Your books. Your control.</p>
-      </section>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">✦</span>
+      <span>Reading Room</span>
+    </div>
 
-      <section class="library-heading">
-        <h2>My library</h2>
-        <span id="bookCount">0 books</span>
-      </section>
+    <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">◐</button>
+  </header>
 
-      <section id="bookList" class="book-list">
-        <div class="empty-state">
-          <div class="empty-icon">⌑</div>
-          <h3>Your library is waiting</h3>
-          <p>Import a PDF to begin reading.</p>
-        </div>
-      </section>
-    </main>
 
-    <button id="addBookBtn" class="add-btn">
-      <span>＋</span> Add a book
-    </button>
+  <main id="main">
 
-    <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+    <section class="welcome">
+      <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
 
-    <section id="reader" class="reader hidden">
+      <h1>Every book,<br>one quiet place.</h1>
 
-      <header class="reader-header">
-        <button id="backBtn" class="icon-btn" aria-label="Back to library">←</button>
-        <div id="readerTitle">Reading</div>
-        <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark page">☆</button>
-      </header>
+      <p class="subtitle">
+        Your reading space. Your books. Your control.
+      </p>
+    </section>
 
-      <nav class="reader-toolbar">
-        <div class="view-switch">
-          <button id="reflowModeBtn" class="view-btn active">Reflow</button>
-          <button id="pdfModeBtn" class="view-btn">Original PDF</button>
-        </div>
 
-        <button id="appearanceBtn" class="icon-btn" aria-label="Reading appearance">Aa</button>
-        <button id="fullscreenBtn" class="icon-btn" aria-label="Fullscreen">⛶</button>
-      </nav>
-
-      <section id="appearancePanel" class="appearance-panel hidden">
-
-        <h3>Reading appearance</h3>
-
-        <div class="appearance-group">
-          <label>Reader theme</label>
-          <div class="theme-options">
-            <button class="theme-option" data-theme="light">Light</button>
-            <button class="theme-option" data-theme="sepia">Sepia</button>
-            <button class="theme-option" data-theme="dark">Dark</button>
-            <button class="theme-option" data-theme="mint">Mint</button>
-          </div>
-        </div>
-
-        <div class="appearance-group">
-          <label for="fontFamily">Font style</label>
-          <select id="fontFamily">
-            <option value="Georgia">Georgia</option>
-            <option value="serif">Classic Serif</option>
-            <option value="Arial">Arial</option>
-            <option value="Verdana">Verdana</option>
-            <option value="system-ui">System</option>
-            <option value="monospace">Monospace</option>
-          </select>
-        </div>
-
-        <div class="appearance-group">
-          <label for="fontSize">Font size: <span id="fontSizeValue">18</span> px</label>
-          <input id="fontSize" type="range" min="13" max="34" value="18">
-        </div>
-
-        <div class="appearance-group">
-          <label for="lineSpacing">Line spacing</label>
-          <input id="lineSpacing" type="range" min="1.2" max="2.2" step="0.1" value="1.7">
-        </div>
-
-        <div class="appearance-group">
-          <label for="readingWidth">Text width</label>
-          <input id="readingWidth" type="range" min="480" max="1000" step="20" value="760">
-        </div>
-
-        <div class="appearance-group">
-          <label for="customColor">Custom page colour</label>
-          <input id="customColor" type="color" value="#f5f0e6">
-        </div>
-
-      </section>
-
-      <div id="pageStage" class="page-stage">
-
-        <article id="reflowContent" class="reflow-content">
-          <p class="reflow-placeholder">Your book will appear here.</p>
-        </article>
-
-        <div id="bookSpread" class="book-spread single-mode hidden">
-          <div id="leftPage" class="page-slot hidden">
-            <canvas id="leftCanvas"></canvas>
-          </div>
-
-          <div id="rightPage" class="page-slot">
-            <canvas id="rightCanvas"></canvas>
-          </div>
-
-          <div id="pageTurnLayer" class="page-turn-layer hidden">
-            <div class="page-turn-front">
-              <canvas id="turnFrontCanvas"></canvas>
-            </div>
-            <div class="page-turn-back">
-              <canvas id="turnBackCanvas"></canvas>
-            </div>
-          </div>
-        </div>
-
+    <section class="storage-panel">
+      <div class="storage-heading">
+        <span class="storage-icon">▣</span>
+        <strong>Library storage</strong>
+        <span id="storageStatus" class="storage-status">Checking...</span>
       </div>
 
-      <footer class="reader-footer">
-        <button id="prevPage" class="page-nav-btn" aria-label="Previous page">‹</button>
-        <div class="page-position">
-          <span id="pageInfo">Page 1</span>
-        </div>
-        <button id="nextPage" class="page-nav-btn" aria-label="Next page">›</button>
-      </footer>
+      <p id="storageMessage">
+        Checking access to your Reading Room library.
+      </p>
+
+      <div class="storage-actions">
+        <button id="refreshLibraryBtn" class="small-btn">
+          Refresh library
+        </button>
+
+        <button id="storageInfoBtn" class="small-btn">
+          Storage information
+        </button>
+      </div>
+    </section>
+
+
+    <section class="library-heading">
+      <h2>My library</h2>
+      <span id="bookCount">Loading...</span>
+    </section>
+
+
+    <section id="bookList" class="book-list">
+
+      <div class="empty-state">
+        <div class="empty-icon">⌑</div>
+        <h3>Opening your library...</h3>
+        <p>Your books will appear here.</p>
+      </div>
 
     </section>
-  </div>
 
-  <script src="app.js?v=4"></script>
+  </main>
+
+
+  <button id="addBookBtn" class="add-btn">
+    <span>＋</span> Add a book
+  </button>
+
+  <input
+    id="fileInput"
+    type="file"
+    accept="application/pdf,.pdf"
+    hidden
+    multiple
+  >
+
+
+  <section id="reader" class="reader hidden">
+
+    <header class="reader-header">
+      <button id="backBtn" class="icon-btn" aria-label="Back to library">←</button>
+
+      <div id="readerTitle">Reading</div>
+
+      <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark page">☆</button>
+    </header>
+
+
+    <nav class="reader-toolbar">
+
+      <div class="view-switch">
+        <button id="reflowModeBtn" class="view-btn active">Reflow</button>
+        <button id="pdfModeBtn" class="view-btn">Original PDF</button>
+      </div>
+
+      <button id="appearanceBtn" class="icon-btn" aria-label="Reading appearance">Aa</button>
+
+      <button id="fullscreenBtn" class="icon-btn" aria-label="Fullscreen">⛶</button>
+
+    </nav>
+
+
+    <section id="appearancePanel" class="appearance-panel hidden">
+
+      <h3>Reading appearance</h3>
+
+      <div class="appearance-group">
+        <label>Reader theme</label>
+
+        <div class="theme-options">
+          <button class="theme-option" data-theme="light">Light</button>
+          <button class="theme-option" data-theme="sepia">Sepia</button>
+          <button class="theme-option" data-theme="dark">Dark</button>
+          <button class="theme-option" data-theme="mint">Mint</button>
+        </div>
+      </div>
+
+
+      <div class="appearance-group">
+        <label for="fontFamily">Font style</label>
+
+        <select id="fontFamily">
+          <option value="Georgia">Georgia</option>
+          <option value="serif">Classic Serif</option>
+          <option value="Arial">Arial</option>
+          <option value="Verdana">Verdana</option>
+          <option value="system-ui">System</option>
+          <option value="monospace">Monospace</option>
+        </select>
+      </div>
+
+
+      <div class="appearance-group">
+        <label for="fontSize">
+          Font size: <span id="fontSizeValue">18</span> px
+        </label>
+
+        <input id="fontSize" type="range" min="13" max="34" value="18">
+      </div>
+
+
+      <div class="appearance-group">
+        <label for="lineSpacing">Line spacing</label>
+
+        <input
+          id="lineSpacing"
+          type="range"
+          min="1.2"
+          max="2.2"
+          step="0.1"
+          value="1.7"
+        >
+      </div>
+
+
+      <div class="appearance-group">
+        <label for="readingWidth">Text width</label>
+
+        <input
+          id="readingWidth"
+          type="range"
+          min="480"
+          max="1000"
+          step="20"
+          value="760"
+        >
+      </div>
+
+
+      <div class="appearance-group">
+        <label for="customColor">Custom page colour</label>
+
+        <input id="customColor" type="color" value="#f5f0e6">
+      </div>
+
+    </section>
+
+
+    <div id="pageStage" class="page-stage">
+
+      <article id="reflowContent" class="reflow-content">
+        <p class="reflow-placeholder">Your book will appear here.</p>
+      </article>
+
+
+      <div id="bookSpread" class="book-spread single-mode hidden">
+
+        <div id="leftPage" class="page-slot hidden">
+          <canvas id="leftCanvas"></canvas>
+        </div>
+
+        <div id="rightPage" class="page-slot">
+          <canvas id="rightCanvas"></canvas>
+        </div>
+
+
+        <div id="pageTurnLayer" class="page-turn-layer hidden">
+
+          <div class="page-turn-front">
+            <canvas id="turnFrontCanvas"></canvas>
+          </div>
+
+          <div class="page-turn-back">
+            <canvas id="turnBackCanvas"></canvas>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <footer class="reader-footer">
+
+      <button id="prevPage" class="page-nav-btn" aria-label="Previous page">‹</button>
+
+      <div class="page-position">
+        <span id="pageInfo">Page 1</span>
+      </div>
+
+      <button id="nextPage" class="page-nav-btn" aria-label="Next page">›</button>
+
+    </footer>
+
+  </section>
+
+</div>
+
+
+<script src="app.js?v=5"></script>
+
 </body>
 </html>
