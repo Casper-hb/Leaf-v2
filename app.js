@@ -420,7 +420,8 @@ function setMode(mode) {
   saveState();
 }
 
-// NEW CONTINUOUS REFLOW ENGINE
+
+ // NEW CONTINUOUS REFLOW ENGINE
 
 async function renderReflow() {
   if (!pdfDoc || renderingReflow) return;
@@ -431,66 +432,74 @@ async function renderReflow() {
   container.innerHTML = "";
 
   try {
-    const textParts = [];
+    const paragraphs = [];
 
     // Extract text from every PDF page.
-    // Original page boundaries are deliberately discarded.
+    // Do not preserve the original page boundaries.
 
     for (let number = 1; number <= totalPages; number++) {
       const page = await pdfDoc.getPage(number);
       const content = await page.getTextContent();
 
-      const pageText = content.items
-        .map(item => item.str)
-        .filter(text => text && text.trim())
-        .join(" ");
+      let lines = [];
+      let line = "";
 
-      if (pageText) textParts.push(pageText);
+      for (const item of content.items) {
+        if (!item.str) continue;
+
+        line += item.str;
+
+        if (item.hasEOL) {
+          if (line.trim()) lines.push(line.trim());
+          line = "";
+        }
+      }
+
+      if (line.trim()) lines.push(line.trim());
+
+      if (lines.length) {
+        paragraphs.push(lines.join(" "));
+      }
     }
 
-    const fullText = textParts.join(" ").replace(/\s+/g, " ").trim();
-
-    if (!fullText) {
-      const message = document.createElement("p");
-      message.className = "reflow-placeholder";
-      message.textContent =
-        "This PDF has no selectable text. It may be a scanned document.";
-      container.appendChild(message);
-      reflowPageCount = 1;
-      currentPage = 1;
-      updatePageInfo();
+    if (!paragraphs.length) {
+      container.textContent =
+        "This PDF has no selectable text. It may be scanned.";
       return;
     }
 
-    // One continuous text stream, not one section per PDF page.
-
     const bookText = document.createElement("div");
     bookText.className = "reflow-book-text";
-    bookText.textContent = fullText;
+
+    paragraphs.forEach(text => {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = text;
+      bookText.appendChild(paragraph);
+    });
 
     container.appendChild(bookText);
 
-    // Turn the reader into horizontal digital book pages.
-
+    container.style.display = "block";
+    container.style.boxSizing = "border-box";
     container.style.overflowX = "auto";
     container.style.overflowY = "hidden";
+    container.style.padding = "28px 30px";
     container.style.columnFill = "auto";
-    container.style.columnGap = "40px";
+    container.style.columnGap = "0px";
     container.style.columnRule = "none";
     container.style.scrollBehavior = "smooth";
-    container.style.whiteSpace = "normal";
-    container.style.padding = "24px 20px 60px";
 
-    bookText.style.display = "block";
-    bookText.style.width = "auto";
-    bookText.style.maxWidth = "none";
+    bookText.style.boxSizing = "border-box";
     bookText.style.margin = "0";
     bookText.style.padding = "0";
-    bookText.style.breakInside = "auto";
+    bookText.style.width = "auto";
+    bookText.style.maxWidth = "none";
 
     applyAppearance();
-    await new Promise(resolve => setTimeout(resolve, 80));
 
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    configureReflowColumns();
     measureReflowPages();
 
     currentPage = Math.max(
@@ -503,8 +512,7 @@ async function renderReflow() {
 
   } catch (error) {
     console.error("Reflow error:", error);
-    container.innerHTML =
-      '<p class="reflow-placeholder">Could not extract this PDF text.</p>';
+    container.textContent = "Unable to display this PDF as a reflowable book.";
   } finally {
     renderingReflow = false;
   }
@@ -512,17 +520,28 @@ async function renderReflow() {
 
 function configureReflowColumns() {
   const container = $("reflowContent");
-  const width = Math.max(240, container.clientWidth - 40);
 
-  container.style.columnWidth = width + "px";
-  container.style.columnGap = "40px";
+  const pageWidth = Math.max(240, container.clientWidth);
+  const pageHeight = Math.max(300, container.clientHeight);
+
+  container.style.height = pageHeight + "px";
+  container.style.columnWidth = pageWidth + "px";
+  container.style.columnGap = "0px";
+
+  const bookText = container.querySelector(".reflow-book-text");
+
+  if (bookText) {
+    bookText.style.textAlign = "justify";
+    bookText.style.textAlignLast = "left";
+    bookText.style.hyphens = "auto";
+    bookText.style.wordBreak = "normal";
+  }
+
+  container.style.columnFill = "auto";
 }
 
 function measureReflowPages() {
   const container = $("reflowContent");
-
-  configureReflowColumns();
-
   const width = Math.max(1, container.clientWidth);
 
   reflowPageCount = Math.max(
@@ -539,6 +558,7 @@ function goToReflowPage(page, smooth = true) {
 
   container.scrollTo({
     left: (page - 1) * width,
+    top: 0,
     behavior: smooth ? "smooth" : "auto"
   });
 }
@@ -549,13 +569,12 @@ function updateReflowPosition() {
   const container = $("reflowContent");
   const width = Math.max(1, container.clientWidth);
 
-  const page = Math.floor(
-    (container.scrollLeft + width / 2) / width
-  ) + 1;
-
   currentPage = Math.max(
     1,
-    Math.min(page, reflowPageCount)
+    Math.min(
+      reflowPageCount,
+      Math.round(container.scrollLeft / width) + 1
+    )
   );
 
   updatePageInfo();
