@@ -1,4 +1,5 @@
-// READING ROOM — Continuous Reflow Reader
+
+// READING ROOM — Complete Reader
 
 const DB_NAME = "leaf-v2-library";
 const DB_VERSION = 1;
@@ -40,7 +41,7 @@ function status(state, message) {
   if (text) text.textContent = message;
 }
 
-// DATABASE — KEEP THE EXISTING LIBRARY
+// DATABASE
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -420,8 +421,7 @@ function setMode(mode) {
   saveState();
 }
 
-
- // NEW CONTINUOUS REFLOW ENGINE
+// CONTINUOUS REFLOW ENGINE
 
 async function renderReflow() {
   if (!pdfDoc || renderingReflow) return;
@@ -433,9 +433,6 @@ async function renderReflow() {
 
   try {
     const paragraphs = [];
-
-    // Extract text from every PDF page.
-    // Do not preserve the original page boundaries.
 
     for (let number = 1; number <= totalPages; number++) {
       const page = await pdfDoc.getPage(number);
@@ -512,7 +509,8 @@ async function renderReflow() {
 
   } catch (error) {
     console.error("Reflow error:", error);
-    container.textContent = "Unable to display this PDF as a reflowable book.";
+    container.textContent =
+      "Unable to display this PDF as a reflowable book.";
   } finally {
     renderingReflow = false;
   }
@@ -841,12 +839,5 @@ function setup() {
 
   listen("backBtn", "click", closeReader);
 
-  listen("prevPage", "click", () => changePage(-1));
-  listen("nextPage", "click", () => changePage(1));
-
   listen("reflowModeBtn", "click", async () => {
-    setMode("reflow");
-    await renderReflow();
-  });
-
-  listen("pdfModeBtn", "click", async () => {
+    if (currentMode === "reflow") retu
